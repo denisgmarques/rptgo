@@ -213,6 +213,31 @@ SAIDA-HTML.md       saída HTML/PDF: modelo, variáveis, logo e caixas
 scripts/            render-readme-images.sh e render-readme-demo.py geram as imagens e o GIF (docs/images)
 ```
 
+## Aviso legal
+
+Este é um projeto de código aberto, independente e experimental, criado estritamente para fins
+educacionais, de pesquisa e de preservação histórica.
+
+* **Implementação independente:** este software contém código original, escrito de forma
+  independente a partir de análise "gray-box" de manuais legados dos anos 1990, para estudo e
+  interoperabilidade.
+* **Sem ativos proprietários:** nenhum código-fonte proprietário, binário ou documentação protegida
+  por direitos autorais de qualquer fornecedor de software de terceiros está incluído neste
+  repositório. Todos os nomes de produtos ou extensões de arquivo mencionados pertencem aos seus
+  respectivos proprietários e são citados somente para identificação técnica.
+
+## Disclaimer
+
+This is an independent, experimental open-source project created strictly for educational,
+research, and historical preservation purposes.
+
+* **Independent Implementation:** This software contains original code written independently based
+  on gray-box analysis of 1990s legacy manuals for study and interoperability.
+* **No Proprietary Assets:** No proprietary source code, binaries, or copyrighted documentation from
+  any third-party software vendor are included in this repository. All product names or file
+  extensions mentioned belong to their respective owners and are referenced solely for technical
+  identification.
+
 ## Licença
 
 [MIT](LICENSE).
