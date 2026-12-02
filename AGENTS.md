@@ -33,7 +33,7 @@ go test -run '^$' -bench 'Entrada|Relatorio' -benchmem ./cmd/rptgo
 - No third-party mocks; helpers are hand-written.
 - CI: none configured.
 - Lint: none configured.
-- Format: no command configured.
+- Format: none configured; `gofmt -l cmd internal` lists `internal/report/interp.go` and `internal/report/lexer.go`.
 - Coverage: none configured.
 
 ## 2. Code Style & Project Conventions
@@ -45,9 +45,13 @@ go test -run '^$' -bench 'Entrada|Relatorio' -benchmem ./cmd/rptgo
 - Identifiers, comments, help text and error messages under `cmd/` and `internal/`: pt-BR.
 - Specs and everything under `docs/`: English (`.claude/rules/bc-harness.md`).
 - Translate existing pt-BR docs to English when next touched (`.claude/rules/bc-harness.md`).
-- Terminology: `count`, `total`, `avg`, `min`, `max` are "aggregation functions"; sort-key group changes are "breaks" / "control breaks".
+- Commit subjects: imperative English; recent history prefixes `feat(phase-N):`.
 - Lexer and parser errors: `linha N: msg`, source line, carets under offending word (`internal/report/errors.go`; pinned by `internal/report/erro_script_test.go`, `cmd/rptgo/erros_script_cli_test.go`).
 - Script errors stay identical for `.rp` file and `-e`; exit 1, stdin unread, no `-o` file (`cmd/rptgo/erros_script_cli_test.go`).
+- Execution errors: `<message> na seção <section>`, script excerpt with carets, data line when known (`internal/report/contexto.go`; pinned by `internal/report/erro_execucao_test.go`, `cmd/rptgo/erros_execucao_cli_test.go`).
+- Division by zero adds a `conta:` line with the operation and non-literal operands (`internal/report/contexto.go`).
+- First execution error in any section, header and footer included, stops the report (`internal/report/interp.go`; pinned by `internal/report/erro_paginacao_test.go`).
+- Success output stays pinned (`cmd/rptgo/regressao_execucao_test.go`).
 - Exit codes: 0 ok; 1 script, data or I/O error; 2 invalid usage (`cmd/rptgo/main.go`).
 - Sort key, name and type checks run in `Parse`, before data is read, also under `--check` (`internal/report/parser.go`).
 - Every `examples/*/*.rp` and golden `.rp` passes `--check` (`cmd/rptgo/regressao_script_test.go`).
@@ -69,6 +73,7 @@ go test -run '^$' -bench 'Entrada|Relatorio' -benchmem ./cmd/rptgo
 - Never hand-write or hand-edit workflow-owned files: `.spec/**`, `AGENTS.md`, `CLAUDE.md`, `docs/agents/*.md`. Re-run the matching command (`.claude/rules/bc-harness.md`).
 - Never write application code during `/bc-harness:plan` (`.claude/rules/bc-harness.md`).
 - Never put manual rules in `AGENTS.md` or `CLAUDE.md`; use `.claude/rules/` (`.claude/rules/bc-harness.md`).
+- Never write stdout or create or change the `-o` file on a failed run (`cmd/rptgo/erros_execucao_cli_test.go`).
 - Never leave marked doc blocks out of sync with scripts or output (`cmd/rptgo/readme_test.go`).
 - Never commit an example or golden `.rp` script that fails `--check` (`cmd/rptgo/regressao_script_test.go`).
 
@@ -92,7 +97,7 @@ go build -o rptgo ./cmd/rptgo
 - `--csv-*` options require `--format csv`; `--template`, `--var`, `--logo`, `--title`, `--lines` require `--format html`.
 - Env vars: `DATEFMT`, `CENTURY_CUTOFF`, `TIMEFMT`, `WIDTH`, `PAGELN`, `SEPARATOR`, `RADIXSEP`, `CURRSYM`, `TRIADSEP`, `RPT_NOW`.
 - `RPT_NOW` fixes the clock: `2006-01-02 15:04[:05]` or RFC3339.
-- `examples/feriados-brasil/run.sh` pipes BrasilAPI JSON from `curl` into `rptgo`.
+- `examples/feriados-brasil/run.sh`, `examples/fipe-veiculos/run.sh`: pipe public API data from `curl` into `rptgo`.
 
 | Symptom | Check |
 |---|---|
@@ -100,7 +105,8 @@ go build -o rptgo ./cmd/rptgo
 | `phase error` | Record field count equals `input` column count; delimited input tolerates 1 trailing empty field |
 | `não há registros de entrada` | Text or HTML run received 0 records |
 | `no sort: ...` | Sort key type mismatch: date compared with number, or `dow()` / `mdy()` on non-date |
-| `?` in `cp850` output | Character has no CP850 mapping |
+| `divisão por zero na seção <section>` | `conta:` line for operand values; `dados` line for the record |
+| `?` in `cp850` or `latin-1` output | Character not representable in that encoding |
 | CRLF line endings on Windows | Pass `--newline lf` |
 | Dates differ between runs | Set `RPT_NOW` |
 | Golden test fails after intended change | Run golden update command from section 1 |
@@ -113,6 +119,7 @@ go build -o rptgo ./cmd/rptgo
 | [README.md](README.md) | User docs (pt-BR): usage, format conversion, examples |
 | [REFERENCIA.md](REFERENCIA.md) | Language reference (pt-BR), verified by tests |
 | [SAIDA-HTML.md](SAIDA-HTML.md) | HTML output and boxes (pt-BR), verified by tests |
+| [BACKLOG.md](BACKLOG.md) | Known issues and open decisions |
 | [examples/](examples) | 10 example dirs |
 | [examples/conversao-formatos/README.md](examples/conversao-formatos/README.md) | Layout-free conversion between delimited text, CSV and JSON |
 | [.claude/rules/bc-harness.md](.claude/rules/bc-harness.md) | Project rule: bc-harness workflows, English specs and docs |

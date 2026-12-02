@@ -16,6 +16,7 @@
 │   ├── main.go                #   args, orchestration, encodings, delimited reader
 │   ├── ajuda.go               #   help text, allowed flag values, usage errors
 │   ├── entrada.go             #   CSV/JSON readers, delimiter and decimal detection
+│   ├── posicoes.go            #   record-to-line locators for error messages
 │   ├── csv.go, json.go        #   data writers
 │   ├── html.go                #   HTML template renderer, built-in A4 template, logo
 │   ├── box.go                 #   ASCII box to line-drawing conversion
@@ -29,12 +30,15 @@
 │   ├── interp.go              #   typing, sort, control breaks, aggregation, pagination, layout
 │   ├── value.go               #   dynamic values, comparison, arithmetic
 │   ├── format.go, dates.go    #   masks, wrapping, dates, times
-│   ├── config.go, errors.go   #   env config and clock, error type and diagnostics
+│   ├── errors.go              #   error type, script and data excerpts
+│   ├── contexto.go            #   execution error context: section, script span, operands, record
+│   ├── config.go              #   env config and clock
 │   └── testdata/golden/       #   .rp / .dat / .txt text-mode references
 ├── examples/                  # 10 runnable report and conversion examples
 ├── scripts/                   # README image and demo GIF generators
 ├── docs/                      # agents/ (context docs), images/
 ├── README.md, REFERENCIA.md, SAIDA-HTML.md   # user docs (pt-BR), test-verified
+├── BACKLOG.md                 # known issues and open decisions
 └── go.mod                     # module rptgo
 ```
 
@@ -47,12 +51,32 @@
 | Lexer and parser (`lexer.go`, `parser.go`) | Tokens, `Script` tree, page defaults, column types, function arity | Data access |
 | Static checks (`ordenacao.go`, `tipos.go`) | Sort key names and functions, logical expressions, expression name clashes | `before`/`after` target check (`verificaEventos` in `interp.go`) |
 | Interpreter (`interp.go`, `value.go`, `format.go`, `dates.go`) | Typing, sort, control breaks, aggregation functions, masks, pagination | File output, CSV/JSON/HTML serialization |
+| Diagnostics (`errors.go`, `contexto.go`) | `Error` type, script and data excerpts, execution error text | Finding a record's line in CSV or JSON text |
+| Record locators (`posicoes.go`) | Line and column of record N, per input format | Reading records, building messages |
 | Output adapters (`csv.go`, `json.go`, `html.go`, `box.go`) | Serialize rows or pages | Sorting, section execution |
 
 - Dependency direction: `cmd/rptgo` imports `rptgo/internal/report`; `report` imports standard library only.
-- Package API used by the CLI: `Tokenize`, `Parse`, `NovoInterp`, `Interp.Run`, `Interp.Paginas`, `Interp.LinhasOrdenadas`, `DefFonteScript`, `DefFonteDados`, `Agora`; types `Script`, `InputCol`, `Row`, `Value`, `Hora`.
+- Package API used by the CLI: `Tokenize`, `Parse`, `NovoInterp`, `Interp.Run`, `Interp.Paginas`, `Interp.LinhasOrdenadas`, field `Interp.Strict`, `DefFonteScript`, `DefFonteDados`, `DefLocalizadorDados`, `ErroPosicaoDados`, `Agora`; types `Script`, `InputCol`, `Row`, `Value`, `Hora`, `PosicaoDados`.
 - Pipeline selection by format (`executar`): `csv`/`json` call `LinhasOrdenadas`; `html` calls `Paginas`; `text` calls `Run`.
-- Shared state: package globals `FonteScript`, `FonteDados` (`errors.go`) feed error context; `nomePrograma` (`ajuda.go`) prefixes messages.
+- Shared state: package globals `FonteScript`, `FonteDados`, `localizadorDados` (`errors.go`) feed error context; `nomePrograma` (`ajuda.go`) prefixes messages.
+- Locator injection: `executar` calls `DefFonteDados`, then `DefLocalizadorDados` with `localizadorTexto`, `localizadorCSV` or `localizadorJSON`; the locator runs only when an error is built.
+
+### Execution error path
+
+- Errors return as Go values up to `Run`, `Paginas` or `LinhasOrdenadas`; the first one stops the run.
+
+```
+failing expression --> marcaOrigem / marcaConta   (script span, record, operands)
+        |
+        v
+rodaSecao / naSecao                               (section name, innermost wins)
+        |
+        v
+Run | Paginas | LinhasOrdenadas --> relata        (message built once)
+        |
+        v
+executar --> stderr, exit 1, no report output
+```
 
 ### External integration points
 

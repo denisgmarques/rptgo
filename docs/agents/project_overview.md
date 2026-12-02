@@ -36,7 +36,8 @@
 6. Type every field by its `input` column and verify `before`/`after` targets (`report.NovoInterp`).
 7. `csv`/`json`: stable-sort and serialize the records; no report section runs.
 8. `text`/`html`: stable-sort, run sections with control breaks, paginate; HTML fills a template.
-9. Apply `--box` and `--newline`, encode, write to stdout or `-o`; exit 0. Script, data or I/O error exits 1.
+9. Apply `--box` and `--newline`, encode, write to stdout or `-o`; exit 0.
+10. Script, data or I/O error: stop at the first error, print it to stderr, exit 1; stdout stays empty and the `-o` file is not created or changed. Execution errors name the section, the script line and the data record (`internal/report/contexto.go`).
 
 ### Out of scope
 

@@ -36,7 +36,7 @@
 - Unknown or missing type: parse error listing the 15 valid types (`tiposColuna`).
 - Keyword read as a column name after a comma adds a stray-comma hint to the next error (`pInput`).
 - Field count differing from column count stops with `phase error` (`Interp.converte`).
-- Invalid number, date or time stops with record number and data line.
+- Invalid number, date or time stops with column name, record number and data line.
 
 ### Dates and times
 
@@ -69,12 +69,16 @@ Implementation: `value.go`, `interp.go`.
 | Any float | float; `%` uses `math.Mod` |
 | string `+` string | Concatenation |
 | `/+` (text only) | Trim trailing spaces of left side, concatenate |
-| Other string arithmetic with numbers | String counts as 0 |
+| Other string arithmetic with numbers | String counts as 0; float result (`'a' + 1` prints `1.00`) |
 | date − date | Days |
 | date ± number, number + date | Date shifted by days |
 | time − time | Minutes |
 | time ± number, number + time | Time shifted by minutes, wraps at 24h |
-| Divide or modulo by 0 | Error `divisão por zero` |
+| `/` or `%` with a zero divisor | Error `divisão por zero` |
+| `/` or `%` on a date or time | Error `operação inválida com datas` / `operação inválida com horas` |
+
+- Zero divisor: `0`, `0.0`, null, empty text, other text, false.
+- A division that is not evaluated does not fail: untaken `if` branch, short-circuited `and`/`or`, record excluded by an aggregation `where`, section that does not run.
 
 - Precedence, low to high: `or`, `and`, `not`, comparison and `is [not] null`, `+ - /+`, `* / %`, unary, postfix `substr`.
 - `substr [start-end]`: 1-based, inclusive, runes; start ≥ 1 and end ≥ start checked at parse; text only; null stays null.
@@ -126,8 +130,10 @@ Implementation: `Interp.chama`.
 | `after <key>` | Records of the closing group |
 | `after report` | All records |
 | `before ...`, `detail` | Empty group |
-| First-page `header`, footer height measurement | Error |
-| `header` on a page break, `footer` at page close | Group of the running section if any; errors discarded |
+| First-page `header`, footer height measurement, final page close | None: calling an aggregation function is an execution error |
+| `header` or `footer` run by a page break inside a section | Group of that section |
+
+- Footer measurement runs first: an aggregation call reached there stops the report, so a `footer` can aggregate only in a branch the measurement skips.
 
 ### Sorting
 
@@ -137,7 +143,14 @@ Implementation: `Interp.ordena`, `ordenacao.go`.
 - Null keys come first ascending, last descending.
 - Key name: explicit `<name>`, else the column name, else none.
 - Sort keys accept input columns, `set` variables, named expressions (checked recursively) and only `dow`, `mdy`, `index`; checked at parse.
-- Type errors during key evaluation or comparison stop with `no sort: ...`; other key evaluation errors leave the key null.
+- Applies to every output format, `csv` and `json` included.
+
+| Failure in a sort key (`Interp.chave`, `Interp.ordena`) | Result |
+|---|---|
+| Wrong value type during evaluation (`dow` or `mdy` on a non-date, date compared with number) | Stop: `no sort: <message> na seção sort` |
+| Division or modulo by zero | Stop: `divisão por zero na seção sort` |
+| Two key values that do not compare (date and number, time and other type) | Stop: `no sort: ...` with the key span and both records in input order |
+| Any other evaluation error (`substr` on a date) | Silent: key is null, run succeeds |
 
 ### Control breaks and section order
 
@@ -160,13 +173,37 @@ Implementation: `Interp.executa`.
 ### Pagination
 
 - Body lines per page: `length - top - bottom - footer height`; HTML `--lines N` replaces `length - top - bottom`.
-- Footer height is measured by a dry run on the first sorted record; variables are restored.
+- Footer height is measured by a dry run after the sort, on the first sorted record with `pageno` 1 and before any section; variables are restored.
 - Full body starts a new page automatically; `header` runs on each new page.
 - `page` forces a break (options `no footer`, `no header`); empty body: no effect.
 - `need N` breaks when fewer than N lines remain; `skip [N]` emits N blank lines (default 1).
 - Footer sits at the bottom of the body area.
 - Text output pads pages to `length`; `--form-feed` skips padding and joins pages with `\f`; HTML drops top and left margins and padding.
-- Errors from `header` on a page break and from `footer` at page close are discarded (`novaPagina`, `fechaPagina`).
+- `header` and `footer` errors stop the report on every page: footer measurement, first-page header, page break, final close (`executa`, `novaPagina`, `fechaPagina`).
+
+### Execution errors
+
+Implementation: `contexto.go`, `interp.go`.
+
+- The first error stops the report; nothing runs after it; no output is produced.
+- Sections: `detail`, `header`, `footer`, `before report`, `before <key>`, `after report`, `after <key>`, `sort`; the innermost section names the error.
+
+| Failure | Message | Marked in the script |
+|---|---|---|
+| Unknown name | `nome desconhecido: 'x'` | Name |
+| Self-referencing named expression | `a expressão nomeada 'x' refere-se a si mesma` | Name |
+| Comparison of incompatible types | `não é possível comparar uma data com um número`, `não é possível comparar uma hora com outro tipo` | Comparison |
+| Arithmetic | `divisão por zero`, `operação inválida com datas`, `operação inválida com horas`, `o operador /+ só pode ser usado com texto` | Operation |
+| `substr` on non-text | `substr só pode ser usado com texto` | `substr` |
+| Aggregation without a group | `a função total() só pode ser usada em 'after sort_key' e 'after report'` | Function name |
+| `dow`, `mdy` on a non-date | `a função dow() espera uma data` | Function name |
+| Unknown function | `'x' é um nome de função desconhecido` | Function name |
+| Invalid mask | `formato inválido: ...`, `máscara de texto inválida: ...` | `using` expression |
+| Column below 1 | `número de coluna inválido: N` | `col` expression |
+
+- Report text: message with section, script excerpt, operands (division by zero only), data record. Format in `api_contracts.md`.
+- No section, no context: `não há registros de entrada`, `before`/`after` target and variable/column name errors.
+- Record number: 1-based input position, skipped header not counted, kept through the sort (`Interp.numeros`, `numeroDoRegistro`).
 
 ### Print layout
 

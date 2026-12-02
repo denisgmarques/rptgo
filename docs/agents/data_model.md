@@ -14,14 +14,21 @@ No persistence layer: `go.mod` has no `require` block (no database driver or ORM
 
 | Structure | Definition | Holds |
 |---|---|---|
-| `Script` | `internal/report/ast.go` | `Input` columns, page settings, `Sort` keys, `Events` by `(Kind, Target)`, `Variaveis`, `Nomeadas` |
+| `Script` | `internal/report/ast.go` | `Input` columns, page settings, `Sort` keys, `Events` by `(Kind, Target)`, `Variaveis`, `Nomeadas`, script tokens `toks` |
 | `InputCol` | `ast.go` | `Name`, `Type`, `Len`, `HasLen` |
+| `SortKey` | `ast.go` | `Name`, `Expr`, `Desc`, token span of the expression |
+| `posicao` | `ast.go` | Node span as token indexes `ini`, `foco`, `fim`; zero means unknown |
 | Raw records | `[][]string` | Fields from the input adapter |
 | `Row` | `interp.go` (`= []Value`) | Typed record in `input` order; names resolve through 1 shared `colIdx` map |
 | `Value` | `value.go` (`= any`) | nil, `int64`, `float64`, `string`, `time.Time`, `bool`, `Hora` |
 | `Hora` | `dates.go` | Seconds since midnight |
-| `Interp` | `interp.go` | Sorted rows, variables, current group, line buffer, finished pages, report clock |
+| `Interp` | `interp.go` | Sorted rows, input numbers of sorted rows (`numeros`, nil while in input order), variables, current group, line buffer, finished pages, report clock |
+| `Error` | `errors.go` | Message, flags `deTipo` and `divisao`, script span, current record, second record of a sort comparison, 2 operands, section |
+| `PosicaoDados` | `errors.go` | Record start: physical line from 1, rune column from 0 |
 | `FonteScript`, `FonteDados` | `errors.go` | Source lines for error context |
+| `localizadorDados` | `errors.go` | Function from record number to `PosicaoDados`; reset by `DefFonteDados`; nil means line = record number |
+
+- A record is identified in errors by slice identity (`&row[0]`), not by equal values (`numeroDoRegistro`).
 
 - `BenchmarkConverte200k` (`internal/report/bench_test.go`) measures memory retained by 200,000 converted records.
 

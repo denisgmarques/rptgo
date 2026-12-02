@@ -27,8 +27,10 @@
 
 ### 5. One error type in the interpreter
 
-- `report` returns `*Error`, built by `Erro`, `erroDeTipo`, `ErroLinhaScript`, `ErroLinhaDados`, `erroNaPalavra` (`errors.go`).
+- `report` returns `*Error`, built by `Erro`, `erroDeTipo`, `erroDivisaoPorZero`, `ErroLinhaScript`, `ErroLinhaDados`, `ErroPosicaoDados`, `erroNaPalavra` (`errors.go`).
+- Flags on `Error` (`deTipo`, `divisao`) classify errors; sort key handling reads them instead of message text (`Interp.chave`).
 - Parser errors point at a token through `ps.erroEm` / `ps.errf` (`parser.go`); caret placement enforced by `erro_script_test.go`.
+- Every function that runs a section returns its error, including `emite`, `flush`, `fechaPagina`, `novaPagina` (`interp.go`); enforced by `erro_paginacao_test.go`.
 - Wrong value types stop the report with a message, never a panic; enforced by `falhas_test.go` `TestTiposErradosNaoDerrubam`.
 - CLI errors use `fmt.Errorf` and print as `<program>: <message>` on stderr (`main.go`, `entrada.go`, `html.go`).
 
@@ -44,8 +46,8 @@
 
 ### 8. Rune-based positions
 
-- Token columns, error markers, line truncation and substrings count runes (`lexer.go` `indexRunas`, `errors.go`, `interp.go` `recortaRunas`, `html.go` `colunasMax`).
-- Byte-based exceptions: `QuebraTexto` wrap width and mask symbols `CURRSYM` / `TRIADSEP` (`format.go`).
+- Token columns, error markers, line truncation, record columns and substrings count runes (`lexer.go` `indexRunas`, `errors.go` `trechoScript` / `trechoDados`, `posicoes.go` `posicaoNoTexto`, `interp.go` `recortaRunas`, `html.go` `colunasMax`).
+- Byte-based exceptions: `QuebraTexto` wrap width and mask symbols `CURRSYM` / `TRIADSEP` (`format.go`); caret count under whole short lines (`comLinha`, `errors.go`).
 
 ### 9. Environment configuration through helpers
 
@@ -58,6 +60,19 @@
 - Table-driven cases with `t.TempDir` / `t.Setenv` (`script_texto_test.go`, `falhas_test.go`, `golden_test.go`).
 - Every `examples/*/*.rp` and golden `.rp` passes `--check` (`regressao_script_test.go`).
 - Documented commands, outputs and file blocks match real behavior (`readme_test.go` `TestReadmeBlocosConferem`, `TestReferenciaExemplos`).
+- CLI error tests assert exit 1, empty stdout, stderr text and an untouched `-o` file (`confereFalha` in `regressao_execucao_test.go`, `erros_execucao_cli_test.go`).
+- Success output is pinned to expected text captured from commit `a3ae252` (`regressao_execucao_test.go`).
+
+### 11. Lazy, two-step error context
+
+- Origin site records script span and current record (`marcaOrigem`, `marcaConta`); section boundary adds the name (`rodaSecao`, `naSecao`); `relata` builds the text only for the error shown (`contexto.go`).
+- Enforced by `erro_execucao_test.go` (`TestErroDeExecucaoMarcaAConstrucao`, `TestErroSilenciosoNoSortNaoEMontado`).
+- Record locators re-read the data only when an error is built (`posicoes.go`).
+
+### 12. Positions on syntax tree nodes
+
+- `ColExpr`, `CmpExpr`, `BinExpr`, `SubstrExpr`, `CallExpr`, `SortKey` and `PrintItem` carry token-index spans (`posicao`, `ast.go`).
+- `semPosicao` zeroes spans before named expressions are compared; every node type with a position or children is listed there (`parser.go`).
 
 ## Related documents
 

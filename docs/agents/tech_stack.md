@@ -13,7 +13,7 @@
 |---|---|
 | Runtime | Native CLI binary; single static binary (`README.md`) |
 | Package manager | Go modules, module `rptgo`; no `require` block, no `go.sum` |
-| Libraries | Standard library only: `encoding/csv`, `encoding/json`, `encoding/base64`, `html`, `regexp`, `time` |
+| Libraries | Standard library only: `encoding/csv`, `encoding/json`, `encoding/base64`, `html`, `regexp`, `slices`, `time`, `unicode/utf8` |
 | License | MIT (`LICENSE`) |
 
 ### Commands
@@ -33,9 +33,9 @@ go test -run '^$' -bench 'Entrada|Relatorio' -benchmem ./cmd/rptgo
 
 | Concern | Tool | Version |
 |---|---|---|
-| Runner | Go `testing`: 125 `Test*`, 5 `Benchmark*` functions | Go toolchain |
+| Runner | Go `testing`: 190 `Test*`, 5 `Benchmark*` functions | Go toolchain |
 | Assertion lib | None; `t.Errorf` / `t.Fatalf` | stdlib |
-| Mock lib | None; hand-written helpers (`leitorVigiado`) | not found |
+| Mock lib | None; hand-written helpers (`executa`, `leitorVigiado`) | not found |
 | Coverage tool | None configured | not found |
 
 - Locations: `cmd/rptgo/*_test.go`, `internal/report/*_test.go`, `internal/report/testdata/golden/`.

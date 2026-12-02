@@ -57,17 +57,72 @@ rptgo [options] -e 'SCRIPT' [INPUT | -]
 | Code | Meaning | Examples |
 |---|---|---|
 | 0 | Success | Report written; `--check` prints `Script sem erros de sintaxe.` |
-| 1 | Script, data or I/O error | Parse error, `phase error`, invalid value, invalid CSV/JSON, template error |
+| 1 | Script, data, execution or I/O error | Parse error, `phase error`, invalid value, invalid CSV/JSON, division by zero, template error |
 | 2 | Invalid usage | Unknown option, bad value, illegal combination, missing script |
 
 - Errors go to stderr as `<program>: <message>`; usage errors add `Tente '<program> --help' para mais informações.`
-- Lexer and parser errors show `linha N:`, the source line (72-rune excerpt, `...` on cut sides) and carets under the word:
+- 1 error per run: the first one stops it.
+- A failed run writes nothing to stdout and does not create or change the `-o` file: output is written after the whole report succeeds (`executar`).
+- Lexer, parser, data and execution excerpts cut lines over 72 runes with `...` (`errors.go` `larguraTrecho`).
+
+### Script errors
+
+- `if` logical-type errors show the whole line, uncut (`ErroLinhaScript`).
+- Lexer and parser errors show `linha N:`, the source line and carets under the word; identical for `.rp` and `-e`; reported before data is read:
 
 ```
 rptgo: linha 1: tipo desconhecido 'numerc' na coluna 'valor'; tipos válidos: string, text, numeric, integer, long, int, float, amount, double, real, huge, date, ldate, time, bool
   1 | input nome, valor [numerc] end
                          ^^^^^^
 ```
+
+### Data errors
+
+- Field count, invalid value, JSON non-object item and JSON non-scalar field show the message, the data line where the record starts and carets (at most 40); no line when it is not found.
+- `CSV inválido` and `JSON inválido` carry no excerpt.
+- Long line: excerpt starts at the record column.
+
+```
+rptgo: valor inválido em 'valor' (registro 2): "doze" (strconv.ParseFloat: parsing "doze": invalid syntax)
+  2 | Beto|doze
+      ^^^^^^^^^
+```
+
+```
+rptgo: phase error no arquivo de entrada: registro 2 tem 3 campos, esperados 2
+  2 | Beto|20|30
+      ^^^^^^^^^^
+```
+
+### Execution errors
+
+| Part | Form | Present |
+|---|---|---|
+| Message | `<message> na seção <section>` | Always |
+| Script | `script, linha N:`, source line, carets under the failing construct | Failing construct known |
+| Operation | `conta: <operation as written>[, com a = <value> e z = <value>]` | Division by zero only |
+| Data | `dados, linha L (registro N):` and the data line, no carets; `dados (registro N):` when the line is unknown | Record known; 2 blocks for a sort comparison |
+
+- Operands that are number literals are not listed. Non-numeric values read `nulo (conta como 0)`, `texto vazio (conta como 0)`, `texto "x" (conta como 0)`, `falso (conta como 0)`, `verdadeiro (conta como 1)`.
+- Example (`REFERENCIA.md`, script `input n [numeric] detail print 10 / n end` over 3 lines, data `0`):
+
+```
+rptgo: divisão por zero na seção detail
+script, linha 3:
+  3 |    print 10 / n
+               ^^^^^^
+conta: 10 / n, com n = 0
+dados, linha 1 (registro 1):
+  1 | 0
+```
+
+| Input | Data line `L` of record `N` (`posicoes.go`) |
+|---|---|
+| `delimited` | `N`; `N+1` when a header is skipped |
+| `csv` | First physical line of the record; counts blank lines and multi-line fields |
+| `json` | Line where the item starts, arrays opened, BOM accounted |
+
+- `csv`/`json` output raises only data and sort errors: no section runs.
 
 ### Script language
 
