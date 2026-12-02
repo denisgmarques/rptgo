@@ -17,6 +17,7 @@ Commands assume a fresh build: `go build -o rptgo ./cmd/rptgo`.
 | B8 | `SAIDA-HTML.md` does not cover `-e` | Docs | Low |
 | B9 | pt-BR docs versus the English documentation rule | Decision | Low |
 | B10 | Two Go files are not `gofmt` clean | Chore | Low |
+| B11 | HTML output has no per-section CSS hooks | Feature | Low |
 
 ## B1. Text wrapping counts bytes instead of characters
 
@@ -91,3 +92,24 @@ printf 'x\n' | ./rptgo -e 'input a detail skip 999999999999 end'
 
 - **Today:** `gofmt -l cmd internal` lists `internal/report/interp.go` and
   `internal/report/lexer.go`.
+
+## B11. HTML output has no per-section CSS hooks
+
+- **Today:** `--format html` puts each page in one `<pre>{{Text}}</pre>` block, so a template cannot
+  style titles, break headers or totals differently from detail lines.
+- **Idea:** keep, for each output line, the section that wrote it (`before report`, `before mes`,
+  `detail`, `after mes`, `after report`, page header and footer), and emit one element per line with
+  that section as a class, for example `<div class="l before_mes">`. The class name comes from the
+  section and break names the script already has, so scripts do not change. The template CSS then
+  decides the look (background bar, bold, size).
+- **Constraints:** monospace stays the default for every line, because only the script author knows
+  whether a total must align with detail columns. A template may switch a section to a proportional
+  font when that section has nothing to align with. Wrapped text lines inherit the class of their
+  section; `skip` blank lines keep the class of the section that wrote them.
+- **Open:** a note printed inside `detail` (such as a weekend marker) shares the `detail` class, so it
+  cannot be styled apart; that would need a per-`print` extra class and is out of this item.
+- **Rejected:** Markdown markers in the script output (`## `, `**`). They collide with data that looks
+  like Markdown, and inline markers shift column alignment.
+- **Where:** line production in `internal/report/interp.go`, HTML rendering in `cmd/rptgo`.
+- **First step:** try a template-only version for `examples/feriados-brasil` (frame, header, better
+  monospace font) before changing the interpreter.
